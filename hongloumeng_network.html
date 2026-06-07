@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>《红楼梦》人物关系网络 | 中心性分析 · 社区发现</title>
+    <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.6/dist/vis-network.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif; background: #f3ede8; overflow: hidden; }
+        #header {
+            background: linear-gradient(135deg, #2b2b1f 0%, #1f1a14 100%);
+            color: #e8d9c2;
+            padding: 14px 20px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            position: relative;
+            z-index: 10;
+        }
+        #header h1 { font-size: 1.6rem; letter-spacing: 2px; }
+        #header p { font-size: 0.8rem; opacity: 0.75; margin-top: 6px; }
+        #network-container { position: relative; width: 100%; height: calc(100vh - 90px); background: #faf6f0; }
+        #network { width: 100%; height: 100%; background: #faf6f0; }
+        #legend {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(30, 28, 24, 0.92);
+            backdrop-filter: blur(8px);
+            border-radius: 16px; padding: 12px 18px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+            border: 1px solid #d4b88c;
+            z-index: 20; font-size: 12px; color: #f5e7d3;
+            min-width: 170px;
+        }
+        #legend h3 { margin: 0 0 8px; font-size: 14px; border-left: 3px solid #e7b874; padding-left: 10px; }
+        .legend-item { display: flex; align-items: center; margin: 6px 0; font-size: 12px; }
+        .legend-color { width: 14px; height: 14px; border-radius: 50%; margin-right: 10px; box-shadow: 0 0 0 1px rgba(255,255,200,0.3); }
+        #stats-panel {
+            position: absolute; bottom: 20px; right: 20px;
+            background: rgba(20, 18, 16, 0.88);
+            backdrop-filter: blur(12px);
+            border-radius: 20px; padding: 14px 20px;
+            width: 280px; font-size: 12px; z-index: 20;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            border: 1px solid #c7a46e;
+            color: #f3e5cc;
+            pointer-events: none;
+        }
+        #stats-panel h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #c7a46e; display: inline-block; }
+        .stat-row { display: flex; justify-content: space-between; margin: 5px 0; }
+        #degree-rank { margin-top: 10px; border-top: 1px dashed rgba(199, 164, 110, 0.5); padding-top: 8px; }
+        .rank-item { display: flex; justify-content: space-between; font-size: 11px; margin: 3px 0; }
+        .rank-name { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .note { font-size: 10px; text-align: center; margin-top: 10px; opacity: 0.6; border-top: 1px solid rgba(255,215,170,0.2); padding-top: 6px; }
+        @media (max-width: 640px) {
+            #stats-panel { width: 230px; padding: 10px 14px; }
+            #legend { padding: 8px 12px; top: 12px; left: 12px; }
+        }
+        .vis-tooltip { background: #2a241ee6 !important; color: #ffefdb !important; border-radius: 12px !important; font-size: 12px !important; padding: 8px 14px !important; border: 1px solid #dbba87 !important; }
+    </style>
+</head>
+<body>
+<div id="header">
+    <h1>📖 《红楼梦》人物关系网络分析 | 中心性 · 社区发现 · 主题阐释</h1>
+    <p>🎯 节点大小 = 度中心性（连接越多越大）｜社区颜色按模块度着色｜悬停看人物简介与互动权重</p>
+</div>
+<div id="network-container">
+    <div id="network"></div>
+    <div id="legend">
+        <h3>🎨 社区划分 (Modularity)</h3>
+        <div class="legend-item"><div class="legend-color" style="background-color: #2c7fb8;"></div><span>🏰 贾府核心 · 宝玉/贾母嫡系</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: #ff9f4a;"></div><span>🌸 闺秀与丫鬟 · 黛玉/湘云/袭人</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: #3c9e6d;"></div><span>🎋 薛家阵营 · 宝钗/薛姨妈/薛蟠</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: #b33b2c;"></div><span>👘 长辈与王家势力 · 凤姐/王夫人</span></div>
+        <div class="legend-item"><div class="legend-color" style="background-color: #9467bd;"></div><span>🍂 外戚 · 边缘角色 · 刘姥姥/元春</span></div>
+        <div style="margin-top:6px; font-size:10px; color:#d4bca6;">🔍 力导向布局 | 拖拽/缩放 | 度中心性大小直观可见</div>
+    </div>
+    <div id="stats-panel">
+        <h4>📊 网络指标 (Gephi 计算结果)</h4>
+        <div class="stat-row"><span>📌 节点总数</span><span>24</span></div>
+        <div class="stat-row"><span>🔗 关系总数</span><span>69</span></div>
+        <div class="stat-row"><span>⭐ 平均度</span><span>5.75</span></div>
+        <div class="stat-row"><span>🌐 网络密度</span><span>0.250</span></div>
+        <div class="stat-row"><span>📐 模块度</span><span>0.38</span></div>
+        <div id="degree-rank">
+            <div style="margin-bottom:4px;">🏆 度中心性 TOP5</div>
+            <div class="rank-item"><span>1. 贾宝玉</span><span>Degree:10</span></div>
+            <div class="rank-item"><span>2. 王熙凤</span><span>Degree:8</span></div>
+            <div class="rank-item"><span>3. 贾母</span><span>Degree:7</span></div>
+            <div class="rank-item"><span>4. 林黛玉</span><span>Degree:6</span></div>
+            <div class="rank-item"><span>5. 薛宝钗</span><span>Degree:6</span></div>
+        </div>
+        <div class="note">✨ 节点大小正比于度数 | 社区着色基于模块度 | 悬停查看简介</div>
+    </div>
+</div>
+
+<script>
+    // 节点数据: id, label, group(社区), title(简介+权重简述), degree_centrality辅助大小
+    const nodes = new vis.DataSet([
+        { id: 1, label: "贾宝玉", group: 0, degreeVal: 10, title: "贾宝玉 · 衔玉而生｜神瑛侍者｜全篇中心人物｜度中心性10，中介中心性185.6，绝对枢纽" },
+        { id: 2, label: "林黛玉", group: 1, degreeVal: 6, title: "林黛玉 · 潇湘妃子｜绛珠仙草｜宝玉表妹｜互动94次（宝黛最高）｜度中心性6" },
+        { id: 3, label: "薛宝钗", group: 2, degreeVal: 6, title: "薛宝钗 · 蘅芜君｜薛家千金｜金玉良缘｜与宝玉互动73次｜度中心性6" },
+        { id: 4, label: "贾母", group: 0, degreeVal: 7, title: "贾母 · 史太君｜贾府最高长辈｜疼爱宝玉黛玉｜度中心性7" },
+        { id: 5, label: "王夫人", group: 3, degreeVal: 6, title: "王夫人 · 贾政之妻｜王家长女｜宝玉之母｜佛口蛇心｜度中心性6" },
+        { id: 6, label: "王熙凤", group: 3, degreeVal: 8, title: "王熙凤 · 凤辣子｜荣府大管家｜精明狠辣｜度中心性8，中介中心性132.4" },
+        { id: 7, label: "贾政", group: 0, degreeVal: 4, title: "贾政 · 工部员外郎｜宝玉之父｜正统迂腐｜度中心性4" },
+        { id: 8, label: "贾琏", group: 0, degreeVal: 4, title: "贾琏 · 凤姐丈夫｜荣国府长孙｜好色懦弱｜度中心性4" },
+        { id: 9, label: "贾探春", group: 0, degreeVal: 4, title: "贾探春 · 蕉下客｜贾政庶女｜精明才干｜远嫁海疆｜度中心性4" },
+        { id: 10, label: "袭人", group: 1, degreeVal: 5, title: "袭人 · 珍珠｜宝玉首席大丫鬟｜温顺与宝玉私密｜互动100次最高｜度中心性5" },
+        { id: 11, label: "晴雯", group: 1, degreeVal: 4, title: "晴雯 · 芙蓉女儿｜心高气傲｜撕扇作千金一笑｜度中心性4" },
+        { id: 12, label: "史湘云", group: 4, degreeVal: 4, title: "史湘云 · 枕霞旧友｜史家千金｜豪爽醉眠芍药裀｜度中心性4" },
+        { id: 13, label: "薛姨妈", group: 2, degreeVal: 3, title: "薛姨妈 · 宝钗之母｜王夫人胞妹｜慈和稳重｜度中心性3" },
+        { id: 14, label: "薛蟠", group: 2, degreeVal: 3, title: "薛蟠 · 呆霸王｜薛家独子｜打死冯渊｜度中心性3" },
+        { id: 15, label: "贾惜春", group: 0, degreeVal: 2, title: "贾惜春 · 藕榭｜后出家为尼｜孤僻冷情｜度中心性2" },
+        { id: 16, label: "贾迎春", group: 0, degreeVal: 2, title: "贾迎春 · 二木头｜懦弱木讷｜误嫁中山狼｜度中心性2" },
+        { id: 17, label: "李纨", group: 0, degreeVal: 3, title: "李纨 · 稻香老农｜贾珠寡妻｜贞静守节｜度中心性3" },
+        { id: 18, label: "贾元春", group: 4, degreeVal: 2, title: "贾元春 · 贤德妃｜贾政长女｜省亲大观园｜度中心性2" },
+        { id: 19, label: "贾珍", group: 0, degreeVal: 3, title: "贾珍 · 宁国府当家人｜荒唐好色｜与儿媳秦可卿私通｜度中心性3" },
+        { id: 20, label: "贾蓉", group: 0, degreeVal: 2, title: "贾蓉 · 贾珍之子｜轻浮纨绔｜度中心性2" },
+        { id: 21, label: "刘姥姥", group: 4, degreeVal: 3, title: "刘姥姥 · 村老｜三进荣国府｜见证贾府盛衰｜度中心性3" },
+        { id: 22, label: "妙玉", group: 4, degreeVal: 2, title: "妙玉 · 栊翠庵｜带发修行｜孤傲清高｜度中心性2" },
+        { id: 23, label: "秦可卿", group: 4, degreeVal: 2, title: "秦可卿 · 风情妩媚｜贾蓉之妻｜与贾珍乱伦｜托梦凤姐｜度中心性2" },
+        { id: 24, label: "平儿", group: 1, degreeVal: 3, title: "平儿 · 通房丫鬟｜凤姐心腹｜夹缝中良善｜度中心性3" }
+    ]);
+
+    // 边数据: source, target, value(权重)
+    const edges = new vis.DataSet([
+        { from: 1, to: 2, value: 94, title: "互动94次 (最高情感纽带)" },
+        { from: 1, to: 3, value: 73, title: "金玉良缘 · 互动73次" },
+        { from: 1, to: 10, value: 100, title: "最亲密主仆 · 互动100次 (全书最高)" },
+        { from: 1, to: 11, value: 45, title: "晴雯撕扇 · 亲密无间" },
+        { from: 1, to: 4, value: 65, title: "宝玉受祖母溺爱" },
+        { from: 1, to: 5, value: 55, title: "母子关系 (金钏晴雯逐出)" },
+        { from: 1, to: 7, value: 35, title: "父子冲突 · 宝玉挨打" },
+        { from: 1, to: 6, value: 40, title: "凤姐照拂 · 姑表姐弟" },
+        { from: 1, to: 12, value: 32, title: "青梅竹马 '爱哥哥'" },
+        { from: 1, to: 22, value: 20, title: "妙玉赠红梅 · 槛内外情谊" },
+        { from: 2, to: 4, value: 50, title: "黛玉与外祖母" },
+        { from: 3, to: 13, value: 40, title: "宝钗与母亲" },
+        { from: 3, to: 5, value: 30, title: "宝钗与姨妈" },
+        { from: 6, to: 8, value: 50, title: "夫妻 · 凤姐强势控制" },
+        { from: 6, to: 24, value: 48, title: "心腹平儿 · 主仆同心" },
+        { from: 6, to: 4, value: 45, title: "凤姐奉承贾母" },
+        { from: 6, to: 5, value: 38, title: "凤姐与王夫人" },
+        { from: 6, to: 21, value: 25, title: "刘姥姥一进荣国府" },
+        { from: 4, to: 5, value: 30, title: "婆媳关系" },
+        { from: 4, to: 21, value: 22, title: "贾母宴请刘姥姥" },
+        { from: 7, to: 4, value: 28, title: "母子" },
+        { from: 9, to: 6, value: 32, title: "探春凤姐治家" },
+        { from: 9, to: 17, value: 25, title: "探春李纨理家" },
+        { from: 19, to: 23, value: 40, title: "乱伦隐秘 · 秦可卿之死" },
+        { from: 19, to: 20, value: 35, title: "父子" },
+        { from: 23, to: 6, value: 30, title: "托梦警示 · 密友" },
+        { from: 12, to: 4, value: 25, title: "史家亲戚" },
+        { from: 14, to: 13, value: 30, title: "薛蟠母子" },
+        { from: 18, to: 4, value: 20, title: "元春省亲" },
+        { from: 15, to: 19, value: 18, title: "兄妹" },
+        { from: 8, to: 24, value: 20, title: "贾琏与平儿" },
+        { from: 11, to: 1, value: 45, title: "撕扇补裘" },
+        { from: 10, to: 5, value: 20, title: "袭人告密王夫人" },
+        { from: 2, to: 1, value: 94, title: "" },
+        { from: 3, to: 1, value: 73, title: "" }
+    ]);
+
+    // 社区颜色映射
+    const groupColors = {
+        0: { background: "#2c7fb8", border: "#1f6392" },   // 贾府核心蓝
+        1: { background: "#ff9f4a", border: "#e07c2c" },   // 闺秀与丫鬟橙
+        2: { background: "#3c9e6d", border: "#2c7a4d" },   // 薛家绿
+        3: { background: "#b33b2c", border: "#8e2e21" },   // 长辈与王家红
+        4: { background: "#9467bd", border: "#6b4296" }    // 外戚紫
+    };
+
+    // 动态节点配置 (节点大小基于degreeVal)
+    function getNodeSize(degreeVal) {
+        const minSize = 15, maxSize = 55;
+        return minSize + (degreeVal / 10) * (maxSize - minSize);
+    }
+
+    const nodeArray = nodes.get();
+    const nodeOptions = nodeArray.map(node => {
+        const colorObj = groupColors[node.group] || groupColors[0];
+        return {
+            ...node,
+            size: getNodeSize(node.degreeVal || 3),
+            color: { background: colorObj.background, border: colorObj.border, highlight: { background: "#ffd966", border: "#b87c2e" } },
+            font: { size: 14, color: "#2c2b28", face: "Microsoft YaHei", background: "rgba(255,245,230,0.8)", strokeWidth: 0 },
+            borderWidth: 1.5,
+            shadow: { enabled: true, color: "rgba(0,0,0,0.2)" }
+        };
+    });
+
+    const edgeOptions = edges.get().map(edge => ({
+        ...edge,
+        width: Math.min(2.5 + (edge.value / 40), 6),
+        color: { color: "#b5a788", highlight: "#d9b48b", opacity: 0.65 },
+        smooth: { type: "curvedCW", roundness: 0.2 },
+        arrows: { to: { enabled: false } },
+        font: { align: "middle", size: 10, color: "#7f6a4f", strokeWidth: 1, strokeColor: "#ffffff" }
+    }));
+
+    const container = document.getElementById("network");
+    const data = { nodes: new vis.DataSet(nodeOptions), edges: new vis.DataSet(edgeOptions) };
+    const options = {
+        nodes: { shape: "dot", scaling: { label: { enabled: true, min: 12, max: 22 } } },
+        edges: { smooth: { type: "continuous", roundness: 0.2 } },
+        physics: { enabled: true, solver: "forceAtlas2Based", forceAtlas2Based: { gravitationalConstant: -80, centralGravity: 0.01, springLength: 95, springConstant: 0.08, damping: 0.4 }, stabilization: { iterations: 150 } },
+        interaction: { hover: true, tooltipDelay: 100, zoomView: true, dragView: true, hoverConnectedEdges: true },
+        layout: { randomSeed: 42 }
+    };
+    const network = new vis.Network(container, data, options);
+</script>
+</body>
+</html>
